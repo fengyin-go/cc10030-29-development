@@ -73,6 +73,28 @@ def export_entries(
     )
 
 
+@router.get("/berth_handover/by-credential/{credential}", response_model=dict)
+def get_handover_by_credential(credential: str) -> dict[str, Any]:
+    """凭港口挂靠产生的泊位交接凭据找回同一条交接，用于刷新后恢复。"""
+    from app.services.berth_handover import find_handover_by_credential
+
+    handover = find_handover_by_credential(credential)
+    if handover is None:
+        raise HTTPException(status_code=404, detail=f"泊位交接凭据 {credential} 不存在")
+    return handover
+
+
+@router.get("/berth_handover/{entry_id}/timeline", response_model=dict)
+def get_handover_timeline(entry_id: int) -> dict[str, Any]:
+    """泊位交接时间线：按发生顺序返回离港申请、离港回执、到达回执、靠泊与核对记录。"""
+    from app.services.berth_handover import BerthHandoverService
+
+    payload = BerthHandoverService().timeline(entry_id)
+    if payload is None:
+        raise HTTPException(status_code=404, detail=f"泊位交接 {entry_id} 不存在或已归档")
+    return payload
+
+
 @router.get("/{module}/{entry_id}", response_model=dict)
 def get_entry(module: str, entry_id: int) -> dict[str, Any]:
     service = require_service(module)
@@ -86,7 +108,10 @@ def get_entry(module: str, entry_id: int) -> dict[str, Any]:
 def create_entry(module: str, payload: EntryPayload) -> ActionResult:
     service = require_service(module)
     entry, missing = service.create_entry(payload.values)
-    if missing:
+    if entry is None:
+        # 领域服务可能返回缺字段列表，也可能返回一整句业务失败原因
+        if isinstance(missing, str):
+            return ActionResult(ok=False, message=missing)
         return ActionResult(ok=False, message=f"缺少必填字段：{'、'.join(missing)}")
     return ActionResult(ok=True, message=f"{service.ENTITY}已登记", entry=entry)
 
@@ -94,5 +119,34 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    # 泊位交接动作要带凭据和时间；普通模块只走 action。
+    if module == "berth_handover":
+        entry, message = _run_handover_action(service, entry_id, payload)
+    elif module == "berth":
+        entry, message = service.run_action_with_payload(entry_id, payload.action.strip(), payload)
+    elif module == "port_call":
+        entry, message = service.run_action_with_payload(entry_id, payload.action.strip(), payload)
+    else:
+        entry, message = service.run_action(entry_id, payload.action.strip())
     return ActionResult(ok=entry is not None, message=message, entry=entry)
+
+
+def _run_handover_action(service, entry_id: int, payload: ActionPayload):
+    action = payload.action.strip()
+    if action == "确认离港回执":
+        return service.confirm_departure_receipt(
+            entry_id, payload.credential, payload.occurred_at)
+    if action == "提交到达回执":
+        return service.submit_arrival_receipt(
+            entry_id, payload.credential, payload.occurred_at,
+            payload.next_vessel, payload.next_voyage)
+    if action == "确认靠泊":
+        return service.confirm_berthing(
+            entry_id, payload.credential, payload.occurred_at, payload.deadline)
+    if action == "提交离港申请":
+        return service.submit_departure_request(entry_id, payload.occurred_at)
+    if action == "标记失约":
+        return service.mark_missed(entry_id, payload.occurred_at)
+    if action == "撤销预约":
+        return service.cancel_reservation(entry_id, payload.occurred_at)
+    return service.run_action(entry_id, action)

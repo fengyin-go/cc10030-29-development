@@ -30,6 +30,21 @@ export type PageResult = {
 export type ActionResult = {
   ok: boolean
   message: string
+  entry?: EntryRow | null
+}
+
+export type HandoverEvent = {
+  seq: number
+  类型: string
+  时间: string
+  凭据: string
+  状态: string
+  说明: string
+}
+
+export type HandoverTimeline = {
+  handover: EntryRow
+  events: HandoverEvent[]
 }
 
 export type OverviewResult = {

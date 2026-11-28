@@ -29,3 +29,9 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 泊位交接类动作的附加参数：凭据、发生时间、实靠截止、下一船信息。
+    credential: str | None = None
+    occurred_at: str | None = None
+    deadline: str | None = None
+    next_vessel: str | None = None
+    next_voyage: str | None = None

@@ -16,6 +16,7 @@ from app.services.inspection import InspectionService
 from app.services.clearance import ClearanceService
 from app.services.charter import CharterService
 from app.services.berth import BerthService
+from app.services.berth_handover import BerthHandoverService
 from app.services.manifest import ManifestService
 from app.services.voyage_log import VoyageLogService
 from app.services.maintenance import MaintenanceService
@@ -38,6 +39,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "clearance": ClearanceService(),
     "charter": CharterService(),
     "berth": BerthService(),
+    "berth_handover": BerthHandoverService(),
     "manifest": ManifestService(),
     "voyage_log": VoyageLogService(),
     "maintenance": MaintenanceService(),

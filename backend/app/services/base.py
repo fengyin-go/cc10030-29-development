@@ -14,6 +14,8 @@ class BaseModuleService:
     STATUS_ORDER: list[str] = []
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
+    # 终态之外的状态都算待办；模块最后一个状态默认是终态。
+    TERMINAL_STATUSES: list[str] = []
 
     def list_entries(
         self,
@@ -67,9 +69,15 @@ class BaseModuleService:
         if target is None:
             return None, f"动作「{action}」不属于{self.MODULE}可执行范围"
         entry["status"] = target
-        entry["pending"] = target != self.STATUS_ORDER[-1]
+        entry["pending"] = target not in self.terminal_statuses()
         entry["abnormal"] = action in self.NEGATIVE_ACTIONS
         return entry, f"{self.ENTITY}已{action}"
+
+    def terminal_statuses(self) -> list[str]:
+        """终态集合：显式配置优先，否则把状态链最后一个当作终态。"""
+        if self.TERMINAL_STATUSES:
+            return self.TERMINAL_STATUSES
+        return self.STATUS_ORDER[-1:]
 
     def domain_snapshot(self) -> dict[str, Any]:
         """返回本模块的状态统计与业务对象，供其他模块读取。"""

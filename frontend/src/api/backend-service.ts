@@ -1,6 +1,12 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type {
+  ActionResult,
+  EntryRow,
+  HandoverTimeline,
+  OverviewResult,
+  PageResult,
+} from '@/data/types'
 
 export { moduleMeta }
 
@@ -25,15 +31,36 @@ export async function createEntry(
   return await response.json()
 }
 
+export type ActionExtras = {
+  credential?: string
+  occurredAt?: string
+  deadline?: string
+  nextVessel?: string
+  nextVoyage?: string
+}
+
 export async function runAction(
   key: string,
   id: number,
   action: string,
+  extras: ActionExtras = {},
 ): Promise<ActionResult> {
+  const body: Record<string, unknown> = { action }
+  if (extras.credential) body.credential = extras.credential
+  if (extras.occurredAt) body.occurred_at = extras.occurredAt
+  if (extras.deadline) body.deadline = extras.deadline
+  if (extras.nextVessel) body.next_vessel = extras.nextVessel
+  if (extras.nextVoyage) body.next_voyage = extras.nextVoyage
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify(body),
   })
+  return await response.json()
+}
+
+export async function loadHandoverTimeline(id: number): Promise<HandoverTimeline> {
+  const response = await request(`/api/berth_handover/${id}/timeline`)
+  if (!response.ok) throw new Error('泊位交接时间线读取失败')
   return await response.json()
 }
 
